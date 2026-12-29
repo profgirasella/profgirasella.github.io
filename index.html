@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imparare il C++ giocando</title>
+<link rel="stylesheet" href="stile.css">
+</head>
+<body>
+<main>
+<h1>Imparare il C++ giocando</h1>
+<p>Scegli una lezione.</p>
+<div id="elenco"></div>
+</main>
+<script src="lezioni.js"></script>
+<script>
+for (const l of LEZIONI) {
+  const a = document.createElement('a');
+  a.href = 'lezioni/' + l.file;
+  const h = document.createElement('h2'); h.textContent = l.titolo;
+  const p = document.createElement('p'); p.textContent = l.descrizione;
+  a.append(h, p);
+  document.getElementById('elenco').append(a);
+}
+</script>
+</body>
+</html>

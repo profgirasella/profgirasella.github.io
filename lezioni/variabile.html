@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Che cos'è una variabile (C++)</title>
+<style>
+:root{--bg:#121a2b;--panel:#1b263b;--ink:#eef2f8;--soft:#a9b6cc;--acc:#ffc857}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:var(--ink);background:#2b3a57;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible{outline:2px solid var(--acc)}
+#home{position:absolute;left:12px;top:8px;z-index:1;color:var(--acc);font-size:14px;text-decoration:none}
+#stage{flex:1;min-height:0;position:relative}
+#stage canvas{display:block;touch-action:none}
+#hint{position:absolute;right:12px;top:10px;font-size:12px;color:var(--soft);pointer-events:none}
+#main{flex:1;min-height:0;display:flex}
+#source{width:310px;flex:none;margin:0;padding:12px 0;overflow:auto;background:#0b1120;border-right:1px solid #2b3a57;font:14px/1.75 ui-monospace,Consolas,monospace;color:#c8d3e6}
+#source div{white-space:pre;padding:0 10px 0 13px;border-left:3px solid transparent;min-height:1.75em}
+#source div.on{background:#2b3a57;border-left-color:var(--acc);color:var(--acc);font-weight:700}
+#panel{background:var(--panel);padding:12px 16px 14px;max-height:48%;overflow:auto}
+#wrap{max-width:900px;margin:0 auto}
+h1{font-size:18px;margin:0 0 6px}
+#text{margin:8px 0 10px;min-height:3em}
+#nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#count{margin-left:auto;color:var(--soft);font-size:14px}
+@media (max-width:700px){#main{flex-direction:column}#source{width:auto;height:148px;padding:6px 0;font-size:13px;line-height:1.6;border-right:0;border-bottom:1px solid #2b3a57}#source div{min-height:1.6em}#hint{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="main">
+<div id="source" aria-label="Codice completo del programma"></div>
+<div id="stage"><a id="home" href="../index.html">← Lezioni</a><div id="hint">Trascina per ruotare · pizzica o usa la rotella per lo zoom</div></div>
+</div>
+<div id="panel"><div id="wrap">
+<h1 id="title">Che cos'è una variabile</h1>
+<p id="text" aria-live="polite">Caricamento della scena 3D…</p>
+<div id="nav">
+<button id="prev">◀ Indietro</button>
+<button id="replay">↻ Rivedi</button>
+<button id="next">Avanti ▶</button>
+<button id="auto">▶ Automatico</button>
+<span id="count"></span>
+</div>
+</div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const $=id=>document.getElementById(id), stage=$('stage');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enablePan=false; controls.enableDamping=true; controls.maxPolarAngle=1.5; controls.minDistance=5; controls.maxDistance=120;
+scene.add(new THREE.HemisphereLight(0xffffff,0x334466,2.2));
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(4,10,8); scene.add(sun);
+
+function textTexture(text,{w=512,h=256,color='#fff',bg=null,size=120,mono=true}={}){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
+  if(bg){g.fillStyle=bg;g.fillRect(0,0,w,h);}
+  const font=s=>`700 ${s}px ${mono?'ui-monospace,Consolas,monospace':'system-ui,sans-serif'}`;
+  g.font=font(size); while(g.measureText(text).width>w*.9&&size>12){size-=4;g.font=font(size);}
+  g.fillStyle=color; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,h/2);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+function label(text,width,opt){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:textTexture(text,opt),transparent:true,depthTest:false}));
+  s.scale.set(width,width/2,1); s.renderOrder=5; return s;
+}
+
+/* memoria: 16 byte */
+const X=i=>(i-7.5)*1.05;
+for(let i=0;i<16;i++){
+  const t=new THREE.Mesh(new THREE.BoxGeometry(.95,.3,1.8),new THREE.MeshStandardMaterial({color:i%2?0x33486e:0x3d5580}));
+  t.position.set(X(i),-.15,0); scene.add(t);
+  const a=label(String(1000+i),.95,{color:'#a9b6cc',size:130});
+  a.position.set(X(i),-.6,1.05); scene.add(a);
+}
+const memName=label('MEMORIA (RAM) · ogni mattonella è 1 byte',9,{w:1024,h:512,color:'#a9b6cc',size:50,mono:false});
+memName.position.set(0,-1.35,1.1); scene.add(memName);
+
+const VARS={
+  punteggio:{type:'int',from:0,n:4,color:0x4fc3f7},
+  prezzo:{type:'double',from:4,n:8,color:0x81e28a},
+  voto:{type:'char',from:12,n:1,color:0xf48fb1},
+  vivo:{type:'bool',from:13,n:1,color:0xc7a6ff}
+};
+const cx=v=>X(v.from+(v.n-1)/2);
+
+function token(text,width,color='#ffc857'){
+  const m=new THREE.MeshBasicMaterial({map:textTexture(text,{bg:color,color:'#14203a',size:160})});
+  const side=new THREE.MeshStandardMaterial({color});
+  return new THREE.Mesh(new THREE.BoxGeometry(width,width>1?.9:.6,.6),[side,side,side,side,m,side]);
+}
+const tokW=v=>Math.min(v.n*1.05-.2,1.8);
+
+let dynamic=new THREE.Group(); scene.add(dynamic);
+let boxes={};
+function makeBox(name,value){
+  const v=VARS[name], w=v.n*1.05-.1, g=new THREE.Group();
+  const geo=new THREE.BoxGeometry(w,1.6,1.6);
+  g.add(new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:v.color,transparent:true,opacity:.18,depthWrite:false})));
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:v.color}));
+  g.add(e);
+  const lw=Math.max(1.7,Math.min(w,3.2));
+  const hex='#'+v.color.toString(16).padStart(6,'0');
+  const high=v.n===1&&name==='vivo'; // evita sovrapposizioni tra scatole vicine
+  const nl=label(name,lw,{color:hex,size:120}); nl.position.set(0,high?2.6:1.55,0); g.add(nl);
+  const tl=label(`${v.type} · ${v.n} byte`,lw,{color:'#eef2f8',size:80}); tl.position.set(0,high?2.05:1.05,0); g.add(tl);
+  g.position.set(cx(v),.8,0); dynamic.add(g);
+  const b={group:g,v,value:null}; boxes[name]=b;
+  if(value!==undefined) put(b,value);
+  return b;
+}
+function put(b,value){
+  if(b.value) b.group.remove(b.value);
+  b.value=token(value,tokW(b.v),value==='?'?'#8793a8':'#ffc857');
+  b.value.position.set(0,-.1,0); b.group.add(b.value);
+}
+/* schermo */
+const screen=new THREE.Group(); screen.position.set(-2.8,4.6,-2); scene.add(screen);
+screen.add(new THREE.Mesh(new THREE.BoxGeometry(4.4,2.2,.2),new THREE.MeshStandardMaterial({color:0x56657f})));
+const glass=new THREE.Mesh(new THREE.PlaneGeometry(4,1.8),new THREE.MeshBasicMaterial()); glass.position.z=.11; screen.add(glass);
+function show(t){glass.material.map?.dispose(); glass.material.map=textTexture(t,{w:640,h:288,bg:'#050a14',color:'#7dffa0',size:130}); glass.material.needsUpdate=true;}
+
+/* animazioni */
+let tweens=[], run=0;
+function tween(sec,fn){return new Promise(res=>tweens.push({t:0,sec:reduced?.01:sec,fn,res,run}));}
+const ease=k=>k<.5?2*k*k:1-(-2*k+2)**2/2;
+const wait=s=>tween(s,()=>{});
+function fly(obj,to,sec=1.2,arc=1.5){
+  const from=obj.position.clone();
+  return tween(sec,k=>{obj.position.lerpVectors(from,to,ease(k)); obj.position.y+=Math.sin(Math.PI*k)*arc;});
+}
+const grow=b=>tween(.8,k=>b.group.scale.setScalar(Math.max(.001,ease(k))));
+const inside=b=>new THREE.Vector3(b.group.position.x,.7,0);
+const free=(text,w,pos,color)=>{const t=token(text,w,color); t.position.copy(pos); dynamic.add(t); return t;};
+function discard(b){
+  const old=b.value; b.value=null; dynamic.attach(old);
+  const p=old.position.clone();
+  return tween(.9,k=>{old.position.set(p.x,p.y+k*.5-k*k*4,p.z+k*3); old.rotation.z=k*2.5; old.scale.setScalar(1-k*.9);})
+    .then(()=>dynamic.remove(old));
+}
+async function assign(b,value,start){
+  const t=start||free(value,tokW(b.v),new THREE.Vector3(b.group.position.x,5,2));
+  await wait(.3);
+  const p=inside(b); p.z=1.5; p.y=2.6; await fly(t,p,1,.5);
+  if(b.value) discard(b);
+  await fly(t,inside(b),.7,0);
+  dynamic.remove(t); put(b,value);
+}
+async function born(name,value){
+  const b=makeBox(name); b.group.scale.setScalar(.001); await grow(b);
+  await assign(b,value);
+}
+
+/* passi: s = stato iniziale, f = animazione, focus = [centro x, larghezza] */
+const all={punteggio:'30',prezzo:'9.99',voto:"'A'",vivo:'true'};
+const focusInt=[-4.5,9.4];
+const PROGRAM=`#include <iostream>
+using namespace std;
+
+int main() {
+    int punteggio;
+    punteggio = 10;
+    cout << punteggio;
+    punteggio = 25;
+    punteggio = punteggio + 5;
+    double prezzo = 9.99;
+    char voto = 'A';
+    bool vivo = true;
+    return 0;
+}`.split('\n');
+const source=$('source');
+for(const line of PROGRAM){const d=document.createElement('div'); d.textContent=line; source.appendChild(d);}
+function highlight(i){
+  const lines=[...source.children];
+  lines.forEach((d,n)=>d.classList.toggle('on',n===i));
+  source.scrollTop=lines[i].offsetTop-lines[0].offsetTop-source.clientHeight/2+lines[i].offsetHeight;
+}
+const STEPS=[
+ {line:3,focus:[0,17.5],s:{},
+  text:'Il programma parte da <b>main</b>. La <b>memoria</b> del computer è una lunga fila di caselle, i <b>byte</b>, ciascuna con un indirizzo (qui numeri di esempio). Il programma la usa per ricordare le informazioni.',f:async()=>{}},
+ {line:4,focus:focusInt,s:{},
+  text:'<b>Dichiarazione</b>: chiediamo una scatola di nome <b>punteggio</b> per numeri interi. Riceve 4 byte (la misura tipica di un int). Dentro non c’è ancora un valore affidabile: è il “?”. Leggerlo ora sarebbe un errore.',
+  f:async()=>{const b=makeBox('punteggio','?'); b.group.scale.setScalar(.001); await grow(b);}},
+ {line:5,focus:focusInt,s:{punteggio:'?'},
+  text:'<b>Assegnazione</b>: mettiamo il valore 10 nella scatola. In C++ il simbolo <b>=</b> non significa “è uguale a” ma “metti ciò che sta a destra nella variabile a sinistra”.',
+  f:()=>assign(boxes.punteggio,'10')},
+ {line:6,focus:[-4.5,9.4],s:{punteggio:'10'},
+  text:'<b>Lettura</b>: per mostrare punteggio il programma ne prende una <b>copia</b>. Il valore nella scatola resta dov’è.',
+  f:async()=>{const t=free('10',1.8,inside(boxes.punteggio)); await wait(.3); await fly(t,new THREE.Vector3(-2.8,4.6,-1.5),1.6,1); dynamic.remove(t); show('10');}},
+ {line:7,focus:focusInt,s:{punteggio:'10'},screen:'10',
+  text:'Una variabile si chiama così perché il contenuto può <b>cambiare</b>. La scatola tiene un solo valore alla volta: arriva il 25 e il 10 è perso. Lo schermo mostra ancora 10, stampato prima.',
+  f:()=>assign(boxes.punteggio,'25')},
+ {line:8,focus:focusInt,s:{punteggio:'25'},
+  text:'Prima si calcola la <b>destra</b>: si copia il valore attuale (25) e si aggiunge 5. Poi il risultato, 30, torna nella scatola al posto del 25.',
+  f:async()=>{
+   const b=boxes.punteggio, x=b.group.position.x;
+   const a=free('25',1.8,inside(b)); await fly(a,new THREE.Vector3(x-1.3,4,1),1.2,.3);
+   const p=free('+5',1.2,new THREE.Vector3(x+4,4,1),'#ff9e80'); await fly(p,new THREE.Vector3(x+.4,4,1),.9,0);
+   await fly(p,a.position.clone(),.4,0); dynamic.remove(a,p);
+   const r=free('30',1.8,a.position.clone(),'#fff1b8'); await wait(.6);
+   await assign(b,'30',r);
+  }},
+ {line:9,focus:[-2.1,13.4],s:{punteggio:'30'},
+  text:'Ogni variabile ha un <b>tipo</b>, che dice cosa può contenere. <b>double</b> serve per i numeri con la virgola (in C++ si scrive il punto) e di solito occupa 8 byte. Qui dichiariamo e diamo il valore in un colpo solo: è l’<b>inizializzazione</b>.',
+  f:()=>born('prezzo','9.99')},
+ {line:10,focus:[1.8,10],s:{punteggio:'30',prezzo:'9.99'},
+  text:'<b>char</b> contiene un singolo carattere, tra apici singoli, e occupa 1 byte.',
+  f:()=>born('voto',"'A'")},
+ {line:11,focus:[2.4,10],s:{punteggio:'30',prezzo:'9.99',voto:"'A'"},
+  text:'<b>bool</b> può valere solo <b>true</b> (vero) o <b>false</b> (falso). Di solito occupa 1 byte.',
+  f:()=>born('vivo','true')},
+ {line:12,focus:[0,17.5],s:all,
+  text:'Ricapitolando: <b>tipo nome = valore;</b>. Una variabile ha un <b>nome</b> per ritrovarla, un <b>tipo</b> che decide cosa contiene e quanto spazio occupa, un <b>valore</b> che può cambiare e un <b>indirizzo</b> in memoria.',
+  f:async()=>{for(const b of Object.values(boxes)){await tween(.6,k=>b.group.position.y=.8+Math.sin(Math.PI*k)*.7);}}}
+];
+
+let cur=0, auto=false, goal=null;
+function frame(focus){
+  const half=Math.tan(camera.fov*Math.PI/360);
+  const d=Math.max(focus[1]/2/(half*camera.aspect), 4.6/half);
+  goal={target:new THREE.Vector3(focus[0],1.9,0),dist:d};
+}
+async function go(i){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));
+  const mine=++run, s=STEPS[cur];
+  tweens=[]; dynamic.clear(); boxes={};
+  for(const [n,val] of Object.entries(s.s)) makeBox(n,val);
+  show(s.screen||(cur>3?'10':''));
+  highlight(s.line); $('text').innerHTML=s.text;
+  $('count').textContent=`Passo ${cur+1} di ${STEPS.length}`;
+  $('prev').disabled=cur===0; $('next').disabled=cur===STEPS.length-1;
+  frame(s.focus);
+  await s.f();
+  if(mine!==run||!auto) return;
+  await wait(4);
+  if(mine!==run||!auto) return;
+  if(cur<STEPS.length-1) go(cur+1); else setAuto(false);
+}
+function setAuto(v){auto=v; $('auto').textContent=v?'⏸ Pausa':'▶ Automatico';}
+const manual=i=>{setAuto(false); go(i);};
+$('prev').onclick=()=>manual(cur-1);
+$('next').onclick=()=>manual(cur+1);
+$('replay').onclick=()=>manual(cur);
+$('auto').onclick=()=>{setAuto(!auto); if(auto) go(cur===STEPS.length-1?0:cur);};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')manual(cur+1); if(e.key==='ArrowLeft')manual(cur-1);});
+
+camera.position.set(0,8,20); controls.target.set(0,1.9,0);
+new ResizeObserver(()=>{
+  const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h) return;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); frame(STEPS[cur].focus);
+}).observe(stage);
+controls.addEventListener('start',()=>goal=null);
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05);
+  for(const t of [...tweens]){
+    if(t.run!==run) continue;
+    t.t=Math.min(1,t.t+dt/t.sec); t.fn(t.t);
+    if(t.t===1){const i=tweens.indexOf(t); if(i>=0){tweens.splice(i,1); t.res();}}
+  }
+  if(goal){
+    const k=reduced?1:1-Math.exp(-dt*3);
+    const off=camera.position.clone().sub(controls.target);
+    off.setLength(THREE.MathUtils.lerp(off.length(),goal.dist,k));
+    controls.target.lerp(goal.target,k); camera.position.copy(controls.target).add(off);
+    if(Math.abs(off.length()-goal.dist)<.01&&controls.target.distanceTo(goal.target)<.01) goal=null;
+  }
+  controls.update(); renderer.render(scene,camera);
+});
+go(0);
+</script>
+</body>
+</html>
