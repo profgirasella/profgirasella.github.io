@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sviluppatore, esecutore e utente</title>
+<style>
+:root{--bg:#121a2b;--panel:#1b263b;--ink:#eef2f8;--soft:#a9b6cc;--acc:#ffc857}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+button,.link{font:inherit;color:var(--ink);background:#2b3a57;border:0;border-radius:8px;padding:8px 14px;cursor:pointer;text-decoration:none}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,.link:focus-visible{outline:2px solid var(--acc)}
+#top{display:flex;justify-content:space-between;gap:8px;padding:8px 12px;font-size:14px;border-bottom:1px solid #2b3a57}
+#main{flex:1;min-height:0;display:flex}
+#source{width:380px;flex:none;margin:0;padding:12px 0;overflow:auto;background:#0b1120;border-right:1px solid #2b3a57;font:14px/1.75 ui-monospace,Consolas,monospace;color:#c8d3e6}
+#source div{white-space:pre;padding:0 10px 0 13px;border-left:3px solid transparent;min-height:1.75em}
+#source div.on{background:#2b3a57;border-left-color:var(--acc);color:var(--acc);font-weight:700}
+#stage{flex:1;min-width:0;min-height:0;position:relative}
+#stage canvas{display:block;touch-action:none}
+#hint{position:absolute;right:12px;top:10px;font-size:12px;color:var(--soft);pointer-events:none}
+#panel{background:var(--panel);padding:12px 16px 14px;max-height:45%;overflow:auto}
+#wrap{max-width:900px;margin:0 auto}
+h1{font-size:18px;margin:0 0 6px}
+#text{margin:8px 0 10px;min-height:3em}
+#text code{color:var(--acc)}
+#nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#count{margin-left:auto;color:var(--soft);font-size:14px}
+@media (max-width:700px){#main{flex-direction:column}#source{width:auto;height:150px;padding:6px 0;font-size:13px;line-height:1.6;border-right:0;border-bottom:1px solid #2b3a57}#source div{min-height:1.6em}}
+</style>
+</head>
+<body>
+<nav id="top">
+<a class="link" href="../index.html">← Indice</a>
+<a class="link" href="istruzioni-iniziali.html">Prossima lezione: prima del main →</a>
+</nav>
+<div id="main">
+<div id="source" aria-label="Istruzioni del programma"></div>
+<div id="stage"><div id="hint">Trascina per ruotare · pizzica o usa la rotella per lo zoom</div></div>
+</div>
+<div id="panel"><div id="wrap">
+<h1>Sviluppatore, esecutore e utente</h1>
+<p id="text" aria-live="polite">Caricamento della scena 3D…</p>
+<div id="nav">
+<button id="prev">◀ Indietro</button>
+<button id="replay">↻ Rivedi</button>
+<button id="next">Avanti ▶</button>
+<button id="auto">▶ Automatico</button>
+<span id="count"></span>
+</div>
+</div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const $=id=>document.getElementById(id), stage=$('stage');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,.1,300);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enablePan=false; controls.enableDamping=true; controls.maxPolarAngle=1.5; controls.minDistance=5; controls.maxDistance=120;
+scene.add(new THREE.HemisphereLight(0xffffff,0x334466,2.2));
+const sun=new THREE.DirectionalLight(0xffffff,1.4); sun.position.set(4,10,8); scene.add(sun);
+
+function textTexture(text,{w=512,h=256,color='#fff',bg=null,size=120}={}){
+  const c=document.createElement('canvas'); c.width=w; c.height=h; const g=c.getContext('2d');
+  if(bg){g.fillStyle=bg;g.fillRect(0,0,w,h);}
+  const font=s=>`700 ${s}px ui-monospace,Consolas,monospace`;
+  g.font=font(size); while(g.measureText(text).width>w*.9&&size>12){size-=4;g.font=font(size);}
+  g.fillStyle=color; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,w/2,h/2);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; return t;
+}
+function label(text,width,opt){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:textTexture(text,opt),transparent:true,depthTest:false}));
+  s.scale.set(width,width/2,1); s.renderOrder=5; return s;
+}
+/* blocco con scritta sul davanti */
+function block(text,w,h,color){
+  const side=new THREE.MeshStandardMaterial({color});
+  const front=new THREE.MeshBasicMaterial({map:textTexture(text,{w:512,h:Math.round(512*h/w),bg:color,color:'#14203a',size:130})});
+  return new THREE.Mesh(new THREE.BoxGeometry(w,h,.8),[side,side,side,side,front,side]);
+}
+
+/* banco, computer (esecutore) e schermo */
+const mat=c=>new THREE.MeshStandardMaterial({color:c});
+const mesh=(geo,c,x,y,z=0,parent=scene)=>{const m=new THREE.Mesh(geo,mat(c)); m.position.set(x,y,z); parent.add(m); return m;};
+mesh(new THREE.BoxGeometry(14,.3,4),0x33486e,0,-.15);
+mesh(new THREE.BoxGeometry(2,.2,1.2),0x56657f,0,.1);
+mesh(new THREE.BoxGeometry(.4,1.2,.3),0x56657f,0,.7,-.2);
+mesh(new THREE.BoxGeometry(4.6,2.7,.3),0x56657f,0,2.55,-.2);
+const glass=new THREE.Mesh(new THREE.PlaneGeometry(4.2,2.3),new THREE.MeshBasicMaterial()); glass.position.set(0,2.55,-.04); scene.add(glass);
+function show(t,color='#7dffa0'){glass.material.map?.dispose(); glass.material.map=textTexture(t,{w:640,h:350,bg:'#050a14',color,size:80}); glass.material.needsUpdate=true;}
+const tag=(text,color,x,y)=>{const l=label(text,3.2,{color,size:80}); l.position.set(x,y,.5); scene.add(l);};
+function person(x,color){
+  const g=new THREE.Group(); g.position.x=x; scene.add(g);
+  mesh(new THREE.CylinderGeometry(.45,.75,1.8,24),color,0,.9,0,g);
+  mesh(new THREE.SphereGeometry(.55,32,24),0xffd9b0,0,2.35,0,g);
+  return g;
+}
+const dev=person(-4.7,0x4fc3f7), user=person(4.7,0xf48fb1);
+tag('sviluppatore','#4fc3f7',-4.7,3.5); tag('utente','#f48fb1',4.7,3.5); tag('esecutore','#81e28a',0,4.4);
+
+/* animazioni */
+let tweens=[], run=0;
+function tween(sec,fn){const mine=run; return new Promise(res=>{if(mine===run) tweens.push({t:0,sec:reduced?.01:sec,fn,res,run:mine});});}
+const ease=k=>k<.5?2*k*k:1-(-2*k+2)**2/2;
+const wait=s=>tween(s,()=>{});
+function fly(obj,to,sec=1.2,arc=1){
+  const from=obj.position.clone();
+  return tween(sec,k=>{obj.position.lerpVectors(from,to,ease(k)); obj.position.y+=Math.sin(Math.PI*k)*arc;});
+}
+const grow=o=>{o.scale.setScalar(.001); return tween(.7,k=>o.scale.setScalar(Math.max(.001,ease(k))));};
+const V=(x,y,z=0)=>new THREE.Vector3(x,y,z);
+
+let dynamic=new THREE.Group(); scene.add(dynamic);
+const add=(o,pos)=>{o.position.copy(pos); dynamic.add(o); return o;};
+
+const DEV=V(-4.7,1.3,1.2), PC=V(0,2.55,.6), USER=V(4.7,1.3,1.2);
+const sheet=pos=>add(block('programma',2.2,1,'#ffc857'),pos);
+async function send(text,color,from,to,w=1.8){
+  const m=add(block(text,w,.8,color),from.clone());
+  await fly(m,to,1.4,1.4); dynamic.remove(m);
+}
+const hop=p=>tween(.8,k=>p.position.y=Math.abs(Math.sin(k*Math.PI*2))*.4);
+
+/* passi: code = istruzioni del programma, on = righe evidenziate, f = scena */
+const P=['PROGRAMMA','','1. chiedi l\u2019età','2. leggi la risposta','3. aggiungi 1','4. mostra il risultato'];
+const BUG=P.map(l=>l.replace('aggiungi 1','togli 1'));
+
+const STEPS=[
+ {code:[],on:[],
+  text:'Quando si parla di programmi ci sono tre ruoli: lo <b>sviluppatore</b>, l\u2019<b>esecutore</b> e l\u2019<b>utente</b>. Vediamo che cosa fa ciascuno con un programma che calcola quanti anni avrai tra un anno.',
+  f:async()=>{await hop(dev); await wait(.2); show('Pronto'); await wait(.4); await hop(user);}},
+ {code:P,on:[2,3,4,5],
+  text:'Lo <b>sviluppatore</b> (o programmatore) è chi <b>crea</b> il programma: pensa alla soluzione del problema e scrive le istruzioni, in ordine e senza ambiguità.',
+  f:async()=>{await hop(dev); const m=sheet(DEV.clone()); await grow(m);}},
+ {code:P,on:[0],
+  text:'L\u2019<b>esecutore</b> è chi <b>esegue</b> le istruzioni: per noi è il computer. Anche un cuoco che segue una ricetta è un esecutore. Il computer capisce il programma solo dopo che è stato tradotto nel suo linguaggio.',
+  f:async()=>{const m=sheet(DEV.clone()); await wait(.3); await fly(m,PC,1.6,1.4); dynamic.remove(m); show('Programma\u2003ricevuto');}},
+ {code:P,on:[2],
+  text:'L\u2019<b>utente</b> è chi <b>usa</b> il programma. Non ha bisogno di sapere com\u2019è scritto. L\u2019esecutore svolge la prima istruzione e fa una domanda.',
+  f:async()=>{await wait(.3); show('Quanti anni hai?'); await hop(user);}},
+ {code:P,on:[3],
+  text:'L\u2019utente risponde. Il dato che fornisce al programma si chiama <b>input</b>.',
+  f:async()=>{show('Quanti anni hai?'); await send('12','#f48fb1',USER,PC); show('Hai scritto: 12');}},
+ {code:P,on:[4,5],
+  text:'L\u2019esecutore fa il calcolo e mostra il risultato. Ciò che il programma restituisce all\u2019utente si chiama <b>output</b>.',
+  f:async()=>{show('12 + 1 = 13'); await wait(1.2); await send('13','#81e28a',PC,USER); await hop(user);}},
+ {code:BUG,on:[4],
+  text:'<b>Attenzione:</b> l\u2019esecutore non indovina le nostre intenzioni. Se lo sviluppatore scrive “togli 1” per sbaglio, il computer lo fa e dà un risultato errato. Un errore di questo tipo si chiama <b>bug</b>, e tocca allo sviluppatore correggerlo.',
+  f:async()=>{show('12 - 1 = 11','#ff7b7b'); await wait(1); await send('?!','#ff9e80',USER,V(4.7,4.6,1),1.2); await hop(dev);}},
+ {code:P,on:[],
+  text:'<b>Ricapitolando:</b> lo <b>sviluppatore</b> scrive il programma, l\u2019<b>esecutore</b> lo esegue, l\u2019<b>utente</b> lo usa. La stessa persona può essere sia sviluppatore sia utente: succede quando provi un programma scritto da te.',
+  f:async()=>{show('12 + 1 = 13'); await hop(dev); await wait(.2); await hop(user);}}
+];
+
+let cur=0, auto=false;
+const source=$('source');
+function code(s){
+  source.replaceChildren(...s.code.map((line,n)=>{const d=document.createElement('div'); d.textContent=line; if(s.on.includes(n)) d.className='on'; return d;}));
+}
+let goal=null;
+function frame(){
+  const half=Math.tan(camera.fov*Math.PI/360);
+  goal={target:V(0,2.2),dist:Math.max(6.6/(half*camera.aspect),3.8/half)};
+}
+async function go(i){
+  cur=Math.max(0,Math.min(STEPS.length-1,i));
+  const mine=++run, s=STEPS[cur];
+  tweens=[]; dynamic.clear(); dev.position.y=user.position.y=0;
+  show(''); code(s); source.style.visibility=s.code.length?'visible':'hidden'; $('text').innerHTML=s.text;
+  $('count').textContent=`Passo ${cur+1} di ${STEPS.length}`;
+  $('prev').disabled=cur===0; $('next').disabled=cur===STEPS.length-1;
+  await s.f();
+  if(mine!==run||!auto) return;
+  await wait(6);
+  if(mine!==run||!auto) return;
+  if(cur<STEPS.length-1) go(cur+1); else setAuto(false);
+}
+function setAuto(v){auto=v; $('auto').textContent=v?'⏸ Pausa':'▶ Automatico';}
+const manual=i=>{setAuto(false); go(i);};
+$('prev').onclick=()=>manual(cur-1);
+$('next').onclick=()=>manual(cur+1);
+$('replay').onclick=()=>manual(cur);
+$('auto').onclick=()=>{setAuto(!auto); if(auto) go(cur===STEPS.length-1?0:cur);};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight')manual(cur+1); if(e.key==='ArrowLeft')manual(cur-1);});
+
+camera.position.set(0,7,18); controls.target.set(0,2.2,0);
+new ResizeObserver(()=>{
+  const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h) return;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix(); frame();
+}).observe(stage);
+controls.addEventListener('start',()=>goal=null);
+
+const clock=new THREE.Clock();
+renderer.setAnimationLoop(()=>{
+  const dt=Math.min(clock.getDelta(),.05);
+  for(const t of [...tweens]){
+    if(t.run!==run) continue;
+    t.t=Math.min(1,t.t+dt/t.sec); t.fn(t.t);
+    if(t.t===1){const i=tweens.indexOf(t); if(i>=0){tweens.splice(i,1); t.res();}}
+  }
+  if(goal){
+    const k=reduced?1:1-Math.exp(-dt*3);
+    const off=camera.position.clone().sub(controls.target);
+    off.setLength(THREE.MathUtils.lerp(off.length(),goal.dist,k));
+    controls.target.lerp(goal.target,k); camera.position.copy(controls.target).add(off);
+    if(Math.abs(off.length()-goal.dist)<.01) goal=null;
+  }
+  controls.update(); renderer.render(scene,camera);
+});
+go(0);
+</script>
+</body>
+</html>
